@@ -12,7 +12,7 @@ dev-frontend:
 
 dev-backend:
 	@echo "Starting backend development server..."
-	@cd backend && langgraph dev
+	@cd backend && uv run --group dev langgraph dev
 
 # Run frontend and backend concurrently
 dev:

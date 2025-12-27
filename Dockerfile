@@ -20,11 +20,8 @@ RUN npm run build
 FROM docker.io/langchain/langgraph-api:3.11
 
 # -- Install UV --
-# First install curl, then install UV using the standalone installer
-RUN apt-get update && apt-get install -y curl && \
-    curl -LsSf https://astral.sh/uv/install.sh | sh && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
-ENV PATH="/root/.local/bin:$PATH"
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+ENV UV_SYSTEM_PYTHON=1
 # -- End of UV installation --
 
 # -- Copy built frontend from builder stage --
@@ -38,11 +35,12 @@ ADD backend/ /deps/backend
 # -- End of local package . --
 
 # -- Installing all local dependencies using UV --
-# First, we need to ensure pip is available for UV to use
-RUN uv pip install --system pip setuptools wheel
-# Install dependencies with UV, respecting constraints
+# Install dependencies with UV, using the lockfile for reproducible builds
 RUN cd /deps/backend && \
-    PYTHONDONTWRITEBYTECODE=1 UV_SYSTEM_PYTHON=1 uv pip install --system -c /api/constraints.txt -e .
+    PYTHONDONTWRITEBYTECODE=1 uv sync --frozen --no-dev --no-editable
+# Install in editable mode for development
+RUN cd /deps/backend && \
+    PYTHONDONTWRITEBYTECODE=1 uv pip install --system -e .
 # -- End of local dependencies install --
 ENV LANGGRAPH_HTTP='{"app": "/deps/backend/src/agent/app.py:app"}'
 ENV LANGSERVE_GRAPHS='{"agent": "/deps/backend/src/agent/graph.py:graph"}'
